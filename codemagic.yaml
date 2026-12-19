@@ -22,6 +22,10 @@ workflows:
           bash tool/patch_ios.sh
       - name: Bağımlılıklar
         script: flutter pub get
+      - name: Podfile oluştur ve yamala
+        script: |
+          flutter build ios --config-only --no-codesign || true
+          bash tool/patch_ios.sh
       - name: Birim testleri (bilgi amaçlı)
         script: flutter test
         ignore_failure: true
