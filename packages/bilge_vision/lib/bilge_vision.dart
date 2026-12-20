@@ -152,18 +152,25 @@ class BilgeVision {
   }
 }
 
-/// Yerel kamera önizlemesi (yalnızca iOS).
+/// Yerel kamera önizlemesi (iOS ve Android).
 class BilgeCameraPreview extends StatelessWidget {
   const BilgeCameraPreview({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.iOS) {
-      return const Center(child: Text('Kamera yalnızca iPhone üzerinde çalışır'));
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return const UiKitView(
+          viewType: 'bilge_vision/preview',
+          creationParamsCodec: StandardMessageCodec(),
+        );
+      case TargetPlatform.android:
+        return const AndroidView(
+          viewType: 'bilge_vision/preview',
+          creationParamsCodec: StandardMessageCodec(),
+        );
+      default:
+        return const Center(child: Text('Kamera yalnızca iPhone ve Android üzerinde çalışır'));
     }
-    return const UiKitView(
-      viewType: 'bilge_vision/preview',
-      creationParamsCodec: StandardMessageCodec(),
-    );
   }
 }

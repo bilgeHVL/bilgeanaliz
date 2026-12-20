@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'capture_page.dart';
+import 'jump_guide_page.dart';
 import 'widgets.dart';
 
 enum _Phase { intro, analyzing, result }
@@ -60,7 +61,7 @@ class _JumpPageState extends State<JumpPage> {
           fps: 240,
           maxSeconds: 8,
           hint: 'Telefonu sabitleyin, sporcuyu başından ayağına tam boy ve yandan çerçeveye alın. '
-              '1–3 sıçrama yapın.',
+              '1–3 sıçrama yapın. Geniş alan için sağ üstteki simgeyle yatay çekime geçebilirsiniz.',
         ),
       ),
     );
@@ -182,7 +183,7 @@ class _JumpPageState extends State<JumpPage> {
           Text(label, style: const TextStyle(fontSize: 12, color: C.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           AspectRatio(
-            aspectRatio: 9 / 16,
+            aspectRatio: (pose != null && pose!.width > 0 && pose!.height > 0) ? pose!.width / pose!.height : 9 / 16,
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.black,
@@ -243,7 +244,8 @@ class _JumpPageState extends State<JumpPage> {
           child: Text(
             'Yöntem: havada kalma süresinden yükseklik (h = g·t²/8). '
             'Kalkış ve iniş karelerini otomatik bulur, siz kare kare doğrularsınız. '
-            'Hassasiyet kare hızına bağlıdır: 240 fps ≈ ±4 ms.',
+            'Hassasiyet kare hızına bağlıdır: 60 fps ve üstünde süre hatası birkaç ms (≈ ±0,5 cm), '
+            '30 fps\'te ise yükseklik yaklaşık 3 cm fazla çıkabilir. iPhone 240 fps, çoğu Android en çok 60 fps çeker.',
             style: TextStyle(color: C.muted, fontSize: 12, height: 1.4),
           ),
         ),
@@ -253,7 +255,14 @@ class _JumpPageState extends State<JumpPage> {
             child: Text(error!, style: const TextStyle(color: C.orange)),
           ),
         const SizedBox(height: 20),
-        BigButton(label: '240 fps ile kaydet', icon: Icons.videocam, onPressed: _record),
+        BigButton(
+          label: 'Nasıl yapılır? (animasyonlu rehber)',
+          icon: Icons.school_outlined,
+          filled: false,
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const JumpGuidePage())),
+        ),
+        const SizedBox(height: 10),
+        BigButton(label: 'Yüksek kare hızıyla kaydet', icon: Icons.videocam, onPressed: _record),
         const SizedBox(height: 10),
         BigButton(label: 'Videodan seç', icon: Icons.video_library_outlined, filled: false, onPressed: _pick),
         const Padding(
@@ -294,7 +303,9 @@ class _JumpPageState extends State<JumpPage> {
   }
 
   Widget _result() {
-    final fpsLow = (pose?.fps ?? 0) < 100;
+    final fps = pose?.fps ?? 0;
+    final fpsLow = fps < 100;
+    final fpsVeryLow = fps < 45;
     if (attempts.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(20),
@@ -367,10 +378,16 @@ class _JumpPageState extends State<JumpPage> {
                 ],
               ),
               if (fpsLow)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Düşük kare hızı: ölçüm hassasiyeti azalır. 240 fps ile kaydetmeniz önerilir.',
-                      style: TextStyle(color: C.orange, fontSize: 12)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    fpsVeryLow
+                        ? 'Çok düşük kare hızı (${fps.round()} fps): yükseklik yaklaşık 3 cm fazla çıkabilir. '
+                            'Kalkış/iniş karelerini mutlaka elle düzeltin ya da daha yüksek kare hızıyla çekin.'
+                        : 'Kare hızı ${fps.round()} fps: sonuçlar kullanılabilir; kalkış/iniş karelerini yine de doğrulayın. '
+                            'Farklı kare hızlarıyla alınan ölçümleri birbiriyle kıyaslamayın.',
+                    style: const TextStyle(color: C.orange, fontSize: 12),
+                  ),
                 ),
             ],
           ),

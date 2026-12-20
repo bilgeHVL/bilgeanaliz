@@ -7,6 +7,9 @@ class AppState extends ChangeNotifier {
   AppState._();
   static final AppState I = AppState._();
 
+  /// Tam ekran testlerde tablet genişlik sınırı kaldırılır.
+  final ValueNotifier<bool> fullBleed = ValueNotifier<bool>(false);
+
   List<Athlete> athletes = [];
   Athlete? current;
 

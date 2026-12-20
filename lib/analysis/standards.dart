@@ -22,9 +22,13 @@ class Standards {
   static const String jumpProtocol =
       'jump-v1 | yan çekim, tam boy | uçuş süresi yöntemi | 240 fps önerilir';
   static const String postureProtocol =
-      'posture-v1 | yan çekim, telefon ~2 m, bel hizası | Apple Vision iskeleti';
+      'posture-v2 | yan çekim, telefon ~2 m, bel hizası | Apple Vision iskeleti';
   static const String reactionProtocol =
       'reaction-v1 | ekran uyaranı | 10 deneme | 1-4 sn rastgele bekleme';
+  static const String reactionVoiceProtocol =
+      'reaction-voice-v1 | sesli renk komutu | çok renkli ekran | 10 deneme | süre konuşma başlangıcından';
+  static const String reactionQuadProtocol =
+      'reaction-quad-v1 | 4 bölge, renksiz ekran | yanan bölgeye dokunma | 10 deneme';
   static const String agilityProtocol =
       'agility-v1 | 15 sn yan adım | işaretler 2,5 m arayla | ön çekim';
 
@@ -33,6 +37,13 @@ class Standards {
   static const Range hipRange = Range(90, 125);
   static const Range trunkRange = Range(15, 35);
   static const Range headRange = Range(0.0, 0.25);
+
+  // İdeal (örnek) hazır duruş: hedef aralıkların içinde kalan referans değerler.
+  // Sporcunun kendi kemik uzunluklarıyla çizilir; hedef duruşu göstermek içindir.
+  static const double idealKnee = 120; // diz iç açısı
+  static const double idealShank = 20; // kaval kemiğinin düşeyden öne eğimi
+  static const double idealTrunk = 28; // gövde eğimi
+  static const double idealHead = 0.10; // baş ofseti (gövde boyu oranı)
 
   static const double gravity = 9.81;
 }

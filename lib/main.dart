@@ -18,9 +18,29 @@ class BilgeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Bilge Analiz',
+      title: 'Atlas Perform',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      builder: (context, child) {
+        // Tablet (dikey): içerik okunaklı bir genişlikte ortalanır. Yatay ve tam ekranda sınır yok.
+        return ValueListenableBuilder<bool>(
+          valueListenable: AppState.I.fullBleed,
+          builder: (_, full, __) {
+            final mq = MediaQuery.of(context);
+            final wide = !full && mq.orientation == Orientation.portrait && mq.size.width > 720;
+            if (!wide) return child ?? const SizedBox.shrink();
+            return ColoredBox(
+              color: C.bg,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
+            );
+          },
+        );
+      },
       home: const HomePage(),
     );
   }

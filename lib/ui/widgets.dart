@@ -362,3 +362,45 @@ class SeriesChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant SeriesChartPainter old) => true;
 }
+
+/// Basit sütun grafik. [highlightLast] son sütunu vurgular.
+class BarsPainter extends CustomPainter {
+  final List<double> values;
+  final List<String> labels;
+  final Color color;
+  final bool highlightLast;
+  BarsPainter({required this.values, required this.labels, this.color = C.orange, this.highlightLast = true});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    const labelH = 16.0;
+    final chartH = size.height - labelH;
+    var maxV = 0.0;
+    for (final v in values) {
+      if (v > maxV) maxV = v;
+    }
+    if (maxV <= 0) maxV = 1;
+    final slot = size.width / values.length;
+    final barW = slot * 0.6;
+    for (var i = 0; i < values.length; i++) {
+      final h = chartH * (values[i] / maxV);
+      final x = slot * i + (slot - barW) / 2;
+      final isLast = highlightLast && i == values.length - 1;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, chartH - h, barW, h < 2 ? 2 : h), const Radius.circular(4)),
+        Paint()..color = isLast ? C.lime : color.withOpacity(0.85),
+      );
+      if (i < labels.length) {
+        final tp = TextPainter(
+          text: TextSpan(text: labels[i], style: const TextStyle(color: C.muted, fontSize: 10)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(slot * i + (slot - tp.width) / 2, chartH + 3));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant BarsPainter old) => true;
+}

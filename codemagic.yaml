@@ -1,6 +1,6 @@
 workflows:
   ios-unsigned:
-    name: Bilge Analiz iOS (imzasız IPA)
+    name: Atlas Perform iOS (imzasız IPA)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -38,3 +38,33 @@ workflows:
           zip -qr bilgeanaliz-unsigned.ipa Payload
     artifacts:
       - bilgeanaliz-unsigned.ipa
+
+  android-apk:
+    name: Atlas Perform Android (APK)
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      java: 17
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Android çalıştırıcıyı üret ve yamala
+        script: |
+          flutter create --platforms=android --org com.bilgeanaliz --project-name bilgeanaliz /tmp/gen_android
+          rm -rf android
+          cp -R /tmp/gen_android/android android
+          bash tool/patch_android.sh
+      - name: Bağımlılıklar
+        script: flutter pub get
+      - name: Birim testleri (bilgi amaçlı)
+        script: flutter test
+        ignore_failure: true
+      - name: Derle (APK)
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk

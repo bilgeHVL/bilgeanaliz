@@ -8,6 +8,7 @@ import '../data/db.dart';
 import '../data/models.dart';
 import '../state.dart';
 import '../theme.dart';
+import 'measurement_detail_page.dart';
 import 'widgets.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -21,6 +22,8 @@ class _HistoryPageState extends State<HistoryPage> {
   static const List<String> types = ['jump', 'posture', 'reaction', 'agility'];
   int tab = 0;
   List<Measurement> items = [];
+  int? reactionFilter; // 0 basit, 1 sesli, 2 4 bölge
+  static const List<String> reactionPrefixes = ['reaction-v1', 'reaction-voice', 'reaction-quad'];
 
   @override
   void initState() {
@@ -31,7 +34,15 @@ class _HistoryPageState extends State<HistoryPage> {
   Future<void> _load() async {
     final a = AppState.I.current;
     if (a?.id == null) return;
-    final list = await AppDb.measurements(a!.id!, type: types[tab]);
+    var list = await AppDb.measurements(a!.id!, type: types[tab]);
+    if (types[tab] == 'reaction') {
+      if (reactionFilter == null && list.isNotEmpty) {
+        final first = list.first.protocol;
+        reactionFilter = first.startsWith('reaction-voice') ? 1 : (first.startsWith('reaction-quad') ? 2 : 0);
+      }
+      final f = reactionFilter ?? 0;
+      list = list.where((m) => m.protocol.startsWith(reactionPrefixes[f])).toList();
+    }
     if (!mounted) return;
     setState(() => items = list);
   }
@@ -102,6 +113,17 @@ class _HistoryPageState extends State<HistoryPage> {
                 _load();
               },
             ),
+            if (type == 'reaction') ...[
+              const SizedBox(height: 10),
+              Segmented(
+                labels: const ['Basit', 'Sesli renk', '4 bölge'],
+                selected: reactionFilter ?? 0,
+                onChanged: (i) {
+                  setState(() => reactionFilter = i);
+                  _load();
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             AppCard(
               child: items.isEmpty
@@ -181,6 +203,13 @@ class _HistoryPageState extends State<HistoryPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: AppCard(
+                    onTap: () async {
+                      final changed = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(builder: (_) => MeasurementDetailPage(m: m)),
+                      );
+                      if (changed == true) _load();
+                    },
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     child: Row(
                       children: [
@@ -203,7 +232,7 @@ class _HistoryPageState extends State<HistoryPage> {
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'Silmek için ölçümü sola kaydırın. Veriler yalnızca bu cihazda tutulur.',
+                'Ayrıntı için ölçüme dokunun; silmek için sola kaydırın. Veriler yalnızca bu cihazda tutulur.',
                 style: TextStyle(color: C.muted, fontSize: 11),
               ),
             ),

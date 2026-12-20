@@ -8,11 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../analysis/pose_math.dart';
+import '../analysis/posture_advice.dart';
 import '../analysis/standards.dart';
 import '../data/db.dart';
 import '../data/models.dart';
 import '../state.dart';
 import '../theme.dart';
+import 'posture_widgets.dart';
 import 'widgets.dart';
 
 enum _Mode { intro, busy, photo, video }
@@ -30,6 +32,7 @@ class _PosturePageState extends State<PosturePage> {
   double progress = 0;
   Timer? progressTimer;
   bool saved = false;
+  bool showIdeal = true;
 
   // Fotoğraf
   String? photoPath;
@@ -47,6 +50,7 @@ class _PosturePageState extends State<PosturePage> {
   int frameToken = 0;
   List<double?> kneeSeries = [];
   List<double?> hipSeries = [];
+  Map<String, SeriesStat> videoStats = {};
 
   final ImagePicker picker = ImagePicker();
 
@@ -108,8 +112,10 @@ class _PosturePageState extends State<PosturePage> {
       final h = v.height.toDouble();
       final knee = <double?>[];
       final hip = <double?>[];
+      final results = <PostureResult?>[];
       for (final f in v.frames) {
         final r = computePosture(f.joints, w, h, side: s);
+        results.add(r);
         knee.add(r?.item('knee')?.value);
         hip.add(r?.item('hip')?.value);
       }
@@ -119,6 +125,7 @@ class _PosturePageState extends State<PosturePage> {
         side = s;
         kneeSeries = knee;
         hipSeries = hip;
+        videoStats = postureStats(results);
         index = 0;
         mode = _Mode.video;
       });
@@ -216,6 +223,8 @@ class _PosturePageState extends State<PosturePage> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ölçüm kaydedildi')));
   }
 
+  FigurePoints? _idealFor(Joints j, double w, double h, String? sd) => idealFigure(j, w, h, side: sd);
+
   Widget _viewer() {
     if (mode == _Mode.photo && photoPose != null && photoPath != null) {
       final p = photoPose!;
@@ -226,6 +235,11 @@ class _PosturePageState extends State<PosturePage> {
           children: [
             Image.file(File(photoPath!), fit: BoxFit.fill),
             CustomPaint(painter: SkeletonPainter(p.joints, highlightSide: _current?.side)),
+            if (showIdeal && _idealFor(p.joints, p.width.toDouble(), p.height.toDouble(), _current?.side) != null)
+              CustomPaint(
+                painter: IdealPainter(
+                    _idealFor(p.joints, p.width.toDouble(), p.height.toDouble(), _current?.side)!),
+              ),
           ],
         ),
       );
@@ -238,6 +252,12 @@ class _PosturePageState extends State<PosturePage> {
         children: [
           if (frameImg != null) Image.memory(frameImg!, fit: BoxFit.fill, gaplessPlayback: true),
           CustomPaint(painter: SkeletonPainter(v.frames[index].joints, highlightSide: side)),
+          if (showIdeal &&
+              _idealFor(v.frames[index].joints, v.width.toDouble(), v.height.toDouble(), side) != null)
+            CustomPaint(
+              painter: IdealPainter(
+                  _idealFor(v.frames[index].joints, v.width.toDouble(), v.height.toDouble(), side)!),
+            ),
         ],
       ),
     );
@@ -253,57 +273,7 @@ class _PosturePageState extends State<PosturePage> {
         ),
       );
     }
-    final ranges = {
-      'knee': const [60.0, 180.0],
-      'hip': const [60.0, 180.0],
-      'trunk': const [0.0, 60.0],
-      'head': const [0.0, 0.8],
-    };
-    return Column(
-      children: [
-        for (final i in r.items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(i.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      Text(
-                        '${fmt(i.value, i.key == 'head' ? 2 : 0)}${i.key == 'head' ? '' : '°'}'
-                        ' · ${i.ok ? 'hedefte' : 'hedef dışı'}',
-                        style: TextStyle(
-                          color: i.ok ? C.lime : C.orange,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  RangeGauge(
-                    value: i.value,
-                    target: i.target,
-                    min: ranges[i.key]![0],
-                    max: ranges[i.key]![1],
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Hedef: ${fmt(i.target.lo, i.key == 'head' ? 2 : 0)}–${fmt(i.target.hi, i.key == 'head' ? 2 : 0)}',
-                      style: const TextStyle(fontSize: 11, color: C.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
+    return PostureAnalysisView(result: r);
   }
 
   Widget _intro() {
@@ -322,7 +292,9 @@ class _PosturePageState extends State<PosturePage> {
             padding: const EdgeInsets.only(top: 12),
             child: Text(error!, style: const TextStyle(color: C.orange)),
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        const IdealSchematic(),
+        const SizedBox(height: 16),
         BigButton(label: 'Fotoğraf çek', icon: Icons.photo_camera, onPressed: () => _photo(ImageSource.camera)),
         const SizedBox(height: 10),
         BigButton(
@@ -378,6 +350,16 @@ class _PosturePageState extends State<PosturePage> {
         ),
         const SizedBox(height: 8),
         ClipRRect(borderRadius: BorderRadius.circular(18), child: _viewer()),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          activeColor: C.lime,
+          title: const Text('Hedef duruşu göster (beyaz kesikli)', style: TextStyle(fontSize: 13)),
+          subtitle: const Text('Yeşil: senin duruşun · Beyaz: hedef duruş (kendi kemik uzunluklarınla)',
+              style: TextStyle(fontSize: 11, color: C.muted)),
+          value: showIdeal,
+          onChanged: (x) => setState(() => showIdeal = x),
+        ),
         if (mode == _Mode.video && v != null) ...[
           const SizedBox(height: 10),
           Row(
@@ -449,7 +431,11 @@ class _PosturePageState extends State<PosturePage> {
             ),
           ),
         ],
-        const SectionLabel('Ölçümler'),
+        if (mode == _Mode.video && videoStats.isNotEmpty) ...[
+          const SectionLabel('Video özeti'),
+          PostureStatsCard(stats: videoStats),
+        ],
+        const SectionLabel('Ayrıntılı analiz'),
         _items(r),
         const SizedBox(height: 8),
         BigButton(

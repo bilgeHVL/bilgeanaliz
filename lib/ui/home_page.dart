@@ -6,10 +6,14 @@ import '../state.dart';
 import '../theme.dart';
 import 'agility_page.dart';
 import 'athletes_page.dart';
+import 'backup_page.dart';
 import 'history_page.dart';
+import 'ideas_page.dart';
 import 'jump_page.dart';
 import 'posture_page.dart';
 import 'reaction_page.dart';
+import 'report_page.dart';
+import 'training_page.dart';
 import 'widgets.dart';
 
 class HomePage extends StatefulWidget {
@@ -23,6 +27,7 @@ class _HomePageState extends State<HomePage> {
   final AppState app = AppState.I;
   List<Measurement> recent = [];
   int monthCount = 0;
+  int openIdeas = 0;
 
   @override
   void initState() {
@@ -38,6 +43,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _reload() async {
+    try {
+      final ideas = await AppDb.ideas();
+      final n = ideas.where((i) => i.status != 2).length;
+      if (mounted && n != openIdeas) setState(() => openIdeas = n);
+    } catch (_) {}
     final a = app.current;
     if (a?.id == null) {
       if (mounted) setState(() {
@@ -116,6 +126,25 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
+                Badge(
+                  isLabelVisible: openIdeas > 0,
+                  label: Text('$openIdeas'),
+                  backgroundColor: C.orange,
+                  textColor: C.bg,
+                  child: IconButton(
+                    tooltip: 'Fikir notları',
+                    onPressed: () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const IdeasPage()));
+                      _reload();
+                    },
+                    icon: const Icon(Icons.lightbulb_outline, color: C.lime),
+                    style: IconButton.styleFrom(
+                      backgroundColor: C.surface,
+                      minimumSize: const Size(44, 44),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'Sporcu değiştir',
                   onPressed: () async {
@@ -158,6 +187,36 @@ class _HomePageState extends State<HomePage> {
                 _testCard('Reaksiyon', 'Ekran uyaranı', Icons.bolt, C.orange, const ReactionPage()),
                 _testCard('Ayak çevikliği', 'Yan adım testi', Icons.swap_horiz, C.lime, const AgilityPage()),
               ],
+            ),
+            const SectionLabel('Takip ve raporlar'),
+            GridView.count(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 1.3,
+              children: [
+                _testCard('Antrenman', 'Günlük kayıt · kombinasyon', Icons.event_note, C.orange, const TrainingPage()),
+                _testCard('Rapor (PDF)', 'Haftalık · aylık', Icons.picture_as_pdf, C.lime, const ReportPage()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              onTap: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const BackupPage()));
+                _reload();
+              },
+              child: const Row(
+                children: [
+                  Icon(Icons.cloud_upload_outlined, color: C.lime),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Yedekle / geri yükle', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  ),
+                  Icon(Icons.chevron_right, color: C.muted),
+                ],
+              ),
             ),
             const SectionLabel('Son ölçümler'),
             if (recent.isEmpty)

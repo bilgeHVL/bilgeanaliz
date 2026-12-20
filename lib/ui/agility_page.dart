@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'capture_page.dart';
+import 'agility_demo_page.dart';
 import 'widgets.dart';
 
 class AgilityPage extends StatefulWidget {
@@ -48,7 +49,7 @@ class _AgilityPageState extends State<AgilityPage> {
           cueAfter: cueAfter,
           maxSeconds: window,
           hint: 'İki işaret arası 2,5 m. Sporcuyu önden, ortada ve tam boy çerçeveye alın. '
-              'Telefon sabit olsun. "BAŞLA!" sinyalinde 15 sn boyunca işaretler arasında yan adımla gidip gelin.',
+              'Telefon sabit olsun. "BAŞLA!" sinyalinde 15 sn boyunca işaretler arasında yan adımla gidip gelin. Geniş alan için sağ üstteki simgeyle yatay çekime geçebilirsiniz.',
         ),
       ),
     );
@@ -143,6 +144,14 @@ class _AgilityPageState extends State<AgilityPage> {
                       'hızlı git-gel. Kalça hareketinden geçiş sayısı ve dönüş süresi hesaplanır.',
                       style: TextStyle(color: C.muted, height: 1.4),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  BigButton(
+                    label: 'Örnek uygulamayı izle (simülasyon)',
+                    icon: Icons.play_circle_outline,
+                    filled: false,
+                    onPressed: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const AgilityDemoPage())),
                   ),
                   if (error != null)
                     Padding(

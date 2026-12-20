@@ -45,11 +45,20 @@ class _CapturePageState extends State<CapturePage> {
   Timer? ticker;
   final Stopwatch sw = Stopwatch();
   bool cueFired = false;
+  bool landscape = false;
 
   @override
   void initState() {
     super.initState();
     _init();
+  }
+
+  void _setLandscape(bool v) {
+    if (recording || saving) return;
+    setState(() => landscape = v);
+    SystemChrome.setPreferredOrientations(v
+        ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+        : const [DeviceOrientation.portraitUp]);
   }
 
   Future<void> _init() async {
@@ -67,6 +76,7 @@ class _CapturePageState extends State<CapturePage> {
   void dispose() {
     ticker?.cancel();
     BilgeVision.stopCamera();
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     super.dispose();
   }
 
@@ -143,6 +153,12 @@ class _CapturePageState extends State<CapturePage> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          IconButton(
+            tooltip: landscape ? 'Dikey çekime geç' : 'Yatay çekime geç',
+            icon: Icon(landscape ? Icons.stay_current_portrait : Icons.stay_current_landscape,
+                color: (recording || saving) ? C.muted : C.lime),
+            onPressed: (recording || saving) ? null : () => _setLandscape(!landscape),
+          ),
           if (info != null)
             Padding(
               padding: const EdgeInsets.only(right: 16),
@@ -158,83 +174,118 @@ class _CapturePageState extends State<CapturePage> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: C.line),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (info != null) const BilgeCameraPreview(),
-                    if (error != null)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: C.orange)),
-                        ),
+        child: landscape
+            ? Row(
+                children: [
+                  Expanded(child: _preview(const EdgeInsets.fromLTRB(12, 4, 8, 8))),
+                  SizedBox(
+                    width: 220,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 16, 12),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.hint.isNotEmpty)
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(widget.hint,
+                                      style: const TextStyle(fontSize: 11, color: C.muted, height: 1.4)),
+                                ),
+                              ),
+                            ),
+                          _recordButton(),
+                        ],
                       ),
-                    if (info == null && error == null) const Center(child: CircularProgressIndicator()),
-                    if (overlay.isNotEmpty)
-                      Center(
-                        child: Text(
-                          overlay,
-                          style: TextStyle(
-                            fontSize: overlay == 'BAŞLA!' ? 64 : 96,
-                            fontWeight: FontWeight.w900,
-                            color: overlay == 'BAŞLA!' ? C.lime : C.text,
-                            shadows: const [Shadow(blurRadius: 12, color: Colors.black)],
-                          ),
-                        ),
-                      ),
-                    if (recording)
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(999)),
-                          child: Text('● ${elapsed.toStringAsFixed(1)} sn',
-                              style: const TextStyle(color: C.orange, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (widget.hint.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(widget.hint,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: C.muted)),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: SizedBox(
-                height: 56,
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: (info == null || saving) ? null : (recording ? _stop : _start),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: recording ? C.lime : C.orange,
-                    foregroundColor: C.bg,
-                    disabledBackgroundColor: C.surface,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
                   ),
-                  child: Text(
-                    saving ? 'Kaydediliyor...' : (recording ? 'Kaydı bitir' : 'Kaydı başlat'),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(child: _preview(const EdgeInsets.fromLTRB(20, 8, 20, 12))),
+                  if (widget.hint.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Text(widget.hint,
+                          textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: C.muted)),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                    child: _recordButton(),
                   ),
-                ),
+                ],
               ),
-            ),
-          ],
+      ),
+    );
+  }
+
+  Widget _recordButton() {
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: (info == null || saving) ? null : (recording ? _stop : _start),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: recording ? C.lime : C.orange,
+          foregroundColor: C.bg,
+          disabledBackgroundColor: C.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
+        child: Text(
+          saving ? 'Kaydediliyor...' : (recording ? 'Kaydı bitir' : 'Kaydı başlat'),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
+
+  Widget _preview(EdgeInsets margin) {
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: C.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (info != null) const BilgeCameraPreview(),
+          if (error != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: C.orange)),
+              ),
+            ),
+          if (info == null && error == null) const Center(child: CircularProgressIndicator()),
+          if (overlay.isNotEmpty)
+            Center(
+              child: Text(
+                overlay,
+                style: TextStyle(
+                  fontSize: overlay == 'BAŞLA!' ? 64 : 96,
+                  fontWeight: FontWeight.w900,
+                  color: overlay == 'BAŞLA!' ? C.lime : C.text,
+                  shadows: const [Shadow(blurRadius: 12, color: Colors.black)],
+                ),
+              ),
+            ),
+          if (recording)
+            Positioned(
+              left: 12,
+              top: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(999)),
+                child: Text('● ${elapsed.toStringAsFixed(1)} sn',
+                    style: const TextStyle(color: C.orange, fontWeight: FontWeight.w700)),
+              ),
+            ),
+        ],
       ),
     );
   }

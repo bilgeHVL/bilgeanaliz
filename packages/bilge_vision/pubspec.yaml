@@ -1,5 +1,5 @@
 name: bilge_vision
-description: Yerel iOS kamera (240 fps kayıt) ve Apple Vision iskelet (pose) eklentisi.
+description: Yerel kamera ve iskelet (pose) eklentisi. iOS - AVFoundation + Apple Vision, Android - CameraX + ML Kit.
 version: 0.1.0
 publish_to: none
 
@@ -15,4 +15,7 @@ flutter:
   plugin:
     platforms:
       ios:
+        pluginClass: BilgeVisionPlugin
+      android:
+        package: com.bilge.vision
         pluginClass: BilgeVisionPlugin

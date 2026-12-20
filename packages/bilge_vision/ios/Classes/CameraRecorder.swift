@@ -2,6 +2,22 @@ import AVFoundation
 import Flutter
 import UIKit
 
+/// Arayüzün o anki yönüne göre video yönü (dikey/yatay). Flutter tarafı yönü
+/// SystemChrome ile ayarlar; kayıt ve önizleme bu yönü izler.
+func currentVideoOrientation() -> AVCaptureVideoOrientation {
+    var io: UIInterfaceOrientation = .portrait
+    if #available(iOS 13.0, *) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        io = scene?.interfaceOrientation ?? .portrait
+    }
+    switch io {
+    case .landscapeLeft: return .landscapeLeft
+    case .landscapeRight: return .landscapeRight
+    case .portraitUpsideDown: return .portraitUpsideDown
+    default: return .portrait
+    }
+}
+
 final class CameraRecorder: NSObject, AVCaptureFileOutputRecordingDelegate {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "bilgeanaliz.camera")
@@ -102,6 +118,10 @@ final class CameraRecorder: NSObject, AVCaptureFileOutputRecordingDelegate {
     // MARK: Kayıt
 
     func startRecording(result: @escaping FlutterResult) {
+        // Arayüz yönü ana iş parçacığında okunur (yatay/dikey kayıt).
+        let orientation = Thread.isMainThread
+            ? currentVideoOrientation()
+            : DispatchQueue.main.sync { currentVideoOrientation() }
         queue.async {
             guard self.session.isRunning, !self.movieOutput.isRecording else {
                 DispatchQueue.main.async {
@@ -110,7 +130,7 @@ final class CameraRecorder: NSObject, AVCaptureFileOutputRecordingDelegate {
                 return
             }
             if let conn = self.movieOutput.connection(with: .video), conn.isVideoOrientationSupported {
-                conn.videoOrientation = .portrait
+                conn.videoOrientation = orientation
             }
             let name = "rec_\(Int(Date().timeIntervalSince1970 * 1000)).mov"
             let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(name)
@@ -163,7 +183,7 @@ final class PreviewUIView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         if let c = previewLayer.connection, c.isVideoOrientationSupported {
-            c.videoOrientation = .portrait
+            c.videoOrientation = currentVideoOrientation()
         }
     }
 }
